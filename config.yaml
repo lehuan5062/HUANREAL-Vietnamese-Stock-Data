@@ -1,0 +1,46 @@
+# HUANREAL Vietnamese Stock Data - configuration
+#
+# Only data-plumbing knobs live here: where the parquet cache goes, how deep a
+# full re-fetch reaches, how fast we may call each data source, and the exchange
+# price bands the write-time corporate-action guard checks new bars against.
+
+data:
+  cache_dir: cache           # parquet cache root
+  # Rolling history depth: a full re-fetch pulls the last N years from *today*,
+  # recomputed each run (not a frozen calendar date), so the covered window
+  # slides forward automatically over time.
+  history_duration_years: 9
+  exchanges: [HSX, HNX, UPCOM]
+  # Per-exchange daily price-band limits (fractions of the prior close). Used by
+  # the write-time corporate-action guard in data/cache.py: an incrementally
+  # fetched bar whose 1-day move exceeds its exchange's band (+2% margin) is
+  # impossible on a normal trading day, so it is rejected and the symbol is
+  # healed with a full re-fetch instead of corrupting the cache.
+  price_band_limits: {HSX: 0.07, HNX: 0.10, UPCOM: 0.15}
+  # Bypass vnstock's client-side vnai quota (the guest-tier 20/min cap) by
+  # calling the underlying public provider endpoint directly. vnstock only
+  # automates access to public APIs you already have legitimate access to —
+  # the cap is the library's sponsorship nudge, not the data provider's limit.
+  bypass_vnai_quota: true
+  # Our own politeness throttle, per source: calls are paced EVENLY at
+  # window/cap seconds apart (e.g. 60/min = one call every 1.0s), not bursted.
+  # With the bypass on, vnstock's 20/min guest cap no longer applies, so this
+  # is the only limit — set vs the providers' real servers.
+  # 60/min matches vnstock's Community tier. Env override: STOCKDATA_API_PER_MIN=10
+  api_per_min: 60          # fixed calls/min ceiling for any source without an override
+  api_per_min_overrides:   # per-source fixed rates
+    VCI: 61                # VCI 429s aggressively; keep it conservative
+    KBS: 210               # KBS has been the most reliable source so far
+  # Fixed per-source cooldown (seconds) applied after ANY fetch failure on
+  # that source — a confirmed 429, or anything else (timeout, reset,
+  # transient outage); without SOME backoff on every failure a struggling
+  # source would hot-loop the same failing endpoint. These rates and this
+  # cooldown are FIXED: never adjusted automatically at runtime, nothing
+  # persisted across sessions. Tune them here by hand. Neither VCI nor KBS
+  # publish a Retry-After header or documented cooldown period, so there's
+  # no provider value to anchor to — pick values that keep you under their
+  # (unpublished) limits in practice.
+  cooldown_seconds: 60         # default for any source without an override
+  cooldown_seconds_overrides:  # per-source fixed cooldowns
+    VCI: 120
+    KBS: 60

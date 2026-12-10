@@ -1,0 +1,19 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# secrets — DO NOT COMMIT
+.env
+
+# Claude Code / Cowork local state (lock files, scheduled tasks, etc.)
+.claude/
+
+# generated artifacts
+cache/
+reports/
+
+# user-captured terminal output (e.g. `cli fetch > run.log`)
+run.log
+*.log
